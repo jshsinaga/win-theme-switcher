@@ -548,7 +548,7 @@ fn about_page(p: Palette) -> El {
         "Made by",
         "about-link-author",
         AUTHOR_NAME,
-        "Made by Joshua Sianga — opens GitHub profile",
+        "Made by Joshua Sianga - opens GitHub profile",
         "github.com/jshsinaga",
         open_author,
     );
@@ -558,7 +558,7 @@ fn about_page(p: Palette) -> El {
         "GitHub",
         "about-link-github",
         AUTHOR_NAME,
-        "GitHub: Joshua Sianga — opens the win-theme-switcher repository",
+        "GitHub: Joshua Sianga - opens the win-theme-switcher repository",
         "github.com/jshsinaga/win-theme-switcher",
         open_repo,
     );

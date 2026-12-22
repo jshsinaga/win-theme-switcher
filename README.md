@@ -6,26 +6,26 @@ a daily schedule, and can start with Windows. The settings window is built with
 
 ## Features
 
-- **Toggle from the tray** — left-click the tray icon to flip Light/Dark. The icon shows a sun in
+- **Toggle from the tray** - left-click the tray icon to flip Light/Dark. The icon shows a sun in
   Light mode and a crescent moon in Dark mode, and follows changes made in Windows Settings.
-- **Tray menu** — `Light`, `Dark`, `Schedule` (on/off), `Settings…`, `Quit`. Check marks show the
+- **Tray menu** - `Light`, `Dark`, `Schedule` (on/off), `Settings…`, `Quit`. Check marks show the
   current theme and whether the schedule is on.
-- **Daily schedule** — switch to Light at one time and to Dark at another (24-hour `HH:MM`). Both
+- **Daily schedule** - switch to Light at one time and to Dark at another (24-hour `HH:MM`). Both
   orders work, including a light window that wraps past midnight. The schedule is applied at
   startup and catches up after sleep. A manual switch from the tray holds until the next scheduled
   time.
-- **Start with Windows** — per-user `HKCU\...\Run` entry, no administrator rights needed. Sign-in
+- **Start with Windows** - per-user `HKCU\...\Run` entry, no administrator rights needed. Sign-in
   starts the app quietly in the tray (`--hidden`), without a window.
-- **Small settings window** — a `Dark mode` switch in the header flips the real Windows theme at
+- **Small settings window** - a `Dark mode` switch in the header flips the real Windows theme at
   once (like a tray click), without touching unsaved edits. Below it: enable the schedule, adjust
   times (hours ±1, minutes in 5-minute steps), opt into start-with-Windows, and Save (`Ctrl+S`).
   The footer has **About** on the left and **Quit** (exits the app) and **Save** on the right.
   `Esc` / `Ctrl+W` / the close button hide the window; the app keeps running in the tray.
-- **About page** — the footer's **About** button shows the version, a "Made by Joshua Sianga" link
+- **About page** - the footer's **About** button shows the version, a "Made by Joshua Sianga" link
   to `https://github.com/jshsinaga/`, a GitHub link to
   `https://github.com/jshsinaga/win-theme-switcher`, and a **Back** button at the bottom left.
   Links open in the default browser; **Back** or `Esc` returns to the settings.
-- **Single instance** — launching the exe again brings the running instance's window forward.
+- **Single instance** - launching the exe again brings the running instance's window forward.
 
 ## Install
 
@@ -66,7 +66,7 @@ window back. The exe carries the app icon and description.
 
 `--hidden` starts the app without showing the window; `--open` forces the window open even if
 `--hidden` is also passed. When start-with-Windows is enabled, each Save rewrites the startup entry
-with the exe's current path — so if you move the exe, start it from the new location and press Save
+with the exe's current path - so if you move the exe, start it from the new location and press Save
 once.
 
 ## Build the installer
@@ -188,7 +188,7 @@ See [AGENTS.md](AGENTS.md) for the rules contributors and coding agents should f
 
 ## License
 
-[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) — `SPDX-License-Identifier: LicenseRef-MITNC-1.0`.
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) - `SPDX-License-Identifier: LicenseRef-MITNC-1.0`.
 Copyright (c) 2026 The Shop. This is a source-available license with an excluded-party clause, not
 an OSI-approved open source license; read `LICENSE` before using the work. The installer shows the
 license and copies it to the install folder as `LICENSE.txt`.

@@ -1,4 +1,4 @@
-# AGENTS.md — Theme Switcher
+# AGENTS.md - Theme Switcher
 
 Windows 10/11 x64 tray app (Rust + Rune). Left-click toggles Light/Dark; tray menu sets themes,
 toggles the schedule, opens settings, quits. Settings window (Rune) edits schedule times and

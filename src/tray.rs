@@ -90,13 +90,13 @@ pub fn menu(snap: &Snapshot) -> Vec<TrayItem> {
 pub fn tooltip(snap: &Snapshot) -> String {
     let mut text = match snap.theme {
         Some(theme) => format!(
-            "{APP_NAME}: {theme} theme — click to switch to {}",
+            "{APP_NAME}: {theme} theme - click to switch to {}",
             theme.other()
         ),
         None => format!("{APP_NAME}: click to switch the theme"),
     };
     if let Some(error) = &snap.error {
-        let prefix = " — Error: ";
+        let prefix = " - Error: ";
         let used = text.chars().count() + prefix.chars().count();
         let room = MAX_TOOLTIP_CHARS.saturating_sub(used);
         if room > 1 {
@@ -304,11 +304,11 @@ mod tests {
     fn tooltip_describes_theme_and_click_action() {
         assert_eq!(
             tooltip(&snapshot(Some(Theme::Light), false)),
-            "Theme Switcher: Light theme — click to switch to Dark"
+            "Theme Switcher: Light theme - click to switch to Dark"
         );
         assert_eq!(
             tooltip(&snapshot(Some(Theme::Dark), false)),
-            "Theme Switcher: Dark theme — click to switch to Light"
+            "Theme Switcher: Dark theme - click to switch to Light"
         );
         assert_eq!(
             tooltip(&snapshot(None, false)),
@@ -321,7 +321,7 @@ mod tests {
         let mut snap = snapshot(Some(Theme::Dark), false);
         snap.error = Some("short failure".to_owned());
         let short = tooltip(&snap);
-        assert!(short.ends_with("— Error: short failure"), "{short}");
+        assert!(short.ends_with("- Error: short failure"), "{short}");
 
         snap.error = Some("a very long failure ".repeat(20));
         let long = tooltip(&snap);
