@@ -1,0 +1,47 @@
+[package]
+name = "win-theme-switcher"
+version = "1.0.0"
+edition = "2024"
+description = "Windows 10/11 tray app that toggles Light/Dark mode, follows a daily schedule, and can start with Windows."
+publish = false
+license-file = "LICENSE"
+
+[features]
+# Release builds are lean: only the Rune features the app actually uses. Debug builds, tests and
+# the headless snapshot/tree tooling add the `dev` feature (`--features dev`). Keeping it opt-in
+# means a plain `cargo build --release --target <triple>` can never pull devtools/media/codecs back
+# into the shipped exe. Rune's own defaults enable a kitchen sink (media, web browser, spellcheck,
+# codecs, embedded mono font, headless tooling, ...) that this app never calls.
+default = []
+dev = ["rune/devtools", "rune/headless", "rune/json"]
+
+[dependencies]
+# Rune is pre-release: pin an exact `dev` revision (never a branch).
+rune = { git = "https://github.com/anomalyco/rune", rev = "ad90f01bed9ef3112c4e4ac1d74d5ab13ca291db", default-features = false, features = [
+    "full-runtime",
+    "desktop-shell",   # tray, login item, single instance, URL opening
+    "accessibility",   # screen readers + accessibility tree
+    "png",             # decodes assets/app.png for set_app_icon
+    "embedded-sans",   # Inter Regular/Medium/SemiBold fallback font
+] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[build-dependencies]
+winresource = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+# Same major version Rune uses, so Cargo unifies it instead of building two copies.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Registry",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+strip = true
+lto = "fat"
+codegen-units = 1
+opt-level = "s"
+panic = "abort"

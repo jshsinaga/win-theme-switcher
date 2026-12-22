@@ -1,0 +1,5 @@
+# Static C runtime for release builds so the exe has no VC++ Redistributable dependency
+# (the dynamic CRT imports VCRUNTIME140.dll, which a clean Windows install may not have).
+# Applies to target code only when building with `--target <triple>` (scripts\package.ps1).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

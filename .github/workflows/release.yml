@@ -1,0 +1,89 @@
+name: Release
+
+# Builds the lean release exe, the per-user installer and SHA256SUMS.txt.
+# Push a tag like v1.0.0 to publish a GitHub Release; run manually to keep the artifacts only.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      # Optional signing: configure repository secrets CODESIGN_PFX_BASE64 and
+      # CODESIGN_PFX_PASSWORD to sign the exe and the setup. Without them the build stays unsigned.
+      - name: Prepare signing certificate
+        shell: pwsh
+        env:
+          CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+          CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
+        run: |
+          if (-not $env:CODESIGN_PFX_BASE64) {
+              Write-Host "No signing certificate configured; building unsigned."
+              exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
+          "CODESIGN_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "CODESIGN_PFX_PASSWORD=$env:CODESIGN_PFX_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Check tag matches Cargo.toml version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $cargo = Get-Content Cargo.toml -Raw
+          $null = $cargo -match '(?m)^version\s*=\s*"([^"]+)"'
+          $version = $Matches[1]
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          if ($version -ne $tag) {
+              Write-Host "Tag v$tag does not match Cargo.toml version $version" -ForegroundColor Red
+              exit 1
+          }
+
+      # Runs scripts\check.ps1, then the lean release build, Inno Setup, optional signing and
+      # SHA256SUMS.txt -> target\dist\.
+      - name: Package
+        shell: pwsh
+        run: pwsh -NoProfile -File scripts\package.ps1
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ThemeSwitcher-Setup
+          path: |
+            target/dist/ThemeSwitcher-Setup-*.exe
+            target/dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $files = Get-ChildItem target\dist -File | ForEach-Object { $_.FullName }
+          gh release view $tag --json assets *> $null
+          if ($LASTEXITCODE -eq 0) {
+              foreach ($file in $files) { gh release upload $tag $file --clobber }
+          } else {
+              gh release create $tag @files --title "Theme Switcher $($tag.TrimStart('v'))" --generate-notes
+          }
