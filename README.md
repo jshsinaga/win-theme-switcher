@@ -83,10 +83,20 @@ pwsh -NoProfile -File scripts\package.ps1 -SkipCheck   # skip scripts\check.ps1
 - **Signing (optional):** set `CODESIGN_PFX` (path to a `.pfx`), `CODESIGN_PFX_PASSWORD`, and
   optionally `CODESIGN_TIMESTAMP_URL`; `signtool.exe` (Windows SDK) must be available. Without
   `CODESIGN_PFX` the exe and setup stay unsigned.
-- **GitHub Releases:** pushing a `v*` tag runs `.github/workflows/release.yml`, which checks that
-  the tag matches `Cargo.toml`, runs `scripts\package.ps1` and attaches the setup and checksum to
-  the release. Add the repository secrets `CODESIGN_PFX_BASE64` and `CODESIGN_PFX_PASSWORD` to sign
-  in CI. The workflow can also be run manually (artifacts only).
+- **Version bump:** `pwsh -NoProfile -File scripts\bump-version.ps1 -Bump patch|minor|major|none`
+  updates `Cargo.toml` and `Cargo.lock` and prints the new version (`major`: `x.y.z -> (x+1).0.0`,
+  `minor`: `x.y.z -> x.(y+1).0`, `patch`: `x.y.z -> x.y.(z+1)`; `none` only prints it).
+- **GitHub Releases (automatic on `main`):** every push to `main` runs
+  `.github/workflows/release.yml`, which bumps the version, commits `Bump version to x.y.z [skip ci]`
+  to `main`, runs `scripts\check.ps1` + `scripts\package.ps1`, tags `vx.y.z` and publishes a GitHub
+  Release with `ThemeSwitcher-Setup-x.y.z.exe` and `SHA256SUMS.txt`.
+  - Default bump is **patch** (`1.0.0 -> 1.0.1`). Put a marker in the commit message (the squash-merge
+    PR title) to choose another bump for that push:
+    `[release major]` (`1.0.0 -> 2.0.0`), `[release minor]` (`1.0.0 -> 1.1.0`), `[release patch]`,
+    or `[skip release]` to push without releasing.
+  - Manual control: **Actions → Release → Run workflow** and pick `patch`, `minor`, `major` or
+    `none` (rebuild the current version and re-upload its release assets).
+  - Add the repository secrets `CODESIGN_PFX_BASE64` and `CODESIGN_PFX_PASSWORD` to sign in CI.
 
 ## Files
 

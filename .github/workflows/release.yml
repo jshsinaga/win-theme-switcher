@@ -1,22 +1,51 @@
 name: Release
 
-# Builds the lean release exe, the per-user installer and SHA256SUMS.txt.
-# Push a tag like v1.0.0 to publish a GitHub Release; run manually to keep the artifacts only.
+# Automatic release on every push to main:
+#   1. bump the version in Cargo.toml/Cargo.lock (patch by default) and commit it to main
+#   2. run scripts\check.ps1, build the lean exe, build the Inno Setup installer (scripts\package.ps1)
+#   3. tag v<version> and publish a GitHub Release with ThemeSwitcher-Setup-<version>.exe + SHA256SUMS.txt
+#
+# Bump control:
+#   - Default on a push to main: patch.
+#   - Put [release major], [release minor] or [release patch] in the commit message (squash-merge
+#     PR title) to choose the bump for that push.
+#   - Put [skip release] in the commit message to push without releasing.
+#   - Or run this workflow manually (Actions > Release > Run workflow) and pick the bump:
+#     patch, minor, major, or none (rebuild the current version and re-upload its assets).
+#
+# Optional signing: repository secrets CODESIGN_PFX_BASE64 and CODESIGN_PFX_PASSWORD. Without
+# them the exe and setup stay unsigned.
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
   workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump"
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+          - none
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -28,9 +57,48 @@ jobs:
         shell: pwsh
         run: choco install innosetup --no-progress -y
 
+      - name: Plan release
+        id: plan
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_BUMP: ${{ inputs.bump }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if ($env:EVENT_NAME -eq "workflow_dispatch") {
+              $bump = $env:INPUT_BUMP
+              $skip = "false"
+          } elseif ($env:COMMIT_MESSAGE -match "\[skip release\]") {
+              $bump = "none"
+              $skip = "true"
+              Write-Host "Commit message has [skip release]; no release for this push." -ForegroundColor Yellow
+          } elseif ($env:COMMIT_MESSAGE -match "Bump version to .* \[skip ci\]") {
+              # Belt and braces: this workflow's own bump commit must never release again.
+              $bump = "none"
+              $skip = "true"
+              Write-Host "Version bump commit; no release for this push." -ForegroundColor Yellow
+          } elseif ($env:COMMIT_MESSAGE -match "\[release major\]") {
+              $bump = "major"
+              $skip = "false"
+          } elseif ($env:COMMIT_MESSAGE -match "\[release minor\]") {
+              $bump = "minor"
+              $skip = "false"
+          } elseif ($env:COMMIT_MESSAGE -match "\[release patch\]") {
+              $bump = "patch"
+              $skip = "false"
+          } else {
+              # Also covers the "[skip ci]" bump commit pushed by this workflow.
+              $bump = "patch"
+              $skip = "false"
+          }
+          "bump=$bump" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "skip=$skip" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "bump=$bump skip=$skip"
+
       # Optional signing: configure repository secrets CODESIGN_PFX_BASE64 and
-      # CODESIGN_PFX_PASSWORD to sign the exe and the setup. Without them the build stays unsigned.
+      # CODESIGN_PFX_PASSWORD to sign the exe and the setup.
       - name: Prepare signing certificate
+        if: steps.plan.outputs.skip != 'true'
         shell: pwsh
         env:
           CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
@@ -45,26 +113,37 @@ jobs:
           "CODESIGN_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "CODESIGN_PFX_PASSWORD=$env:CODESIGN_PFX_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Check tag matches Cargo.toml version
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Bump version
+        id: version
+        if: steps.plan.outputs.skip != 'true'
         shell: pwsh
+        env:
+          BUMP: ${{ steps.plan.outputs.bump }}
         run: |
-          $cargo = Get-Content Cargo.toml -Raw
-          $null = $cargo -match '(?m)^version\s*=\s*"([^"]+)"'
-          $version = $Matches[1]
-          $tag = "${{ github.ref_name }}".TrimStart("v")
-          if ($version -ne $tag) {
-              Write-Host "Tag v$tag does not match Cargo.toml version $version" -ForegroundColor Red
-              exit 1
+          $version = & pwsh -NoProfile -File scripts\bump-version.ps1 -Bump $env:BUMP
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = "$version".Trim()
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          if ($env:BUMP -ne "none") {
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add Cargo.toml Cargo.lock
+              git commit -m "Bump version to $version [skip ci]"
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              git push origin HEAD:main
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+          Write-Host "Version: $version (bump: $env:BUMP)"
 
       # Runs scripts\check.ps1, then the lean release build, Inno Setup, optional signing and
       # SHA256SUMS.txt -> target\dist\.
       - name: Package
+        if: steps.plan.outputs.skip != 'true'
         shell: pwsh
         run: pwsh -NoProfile -File scripts\package.ps1
 
       - name: Upload artifacts
+        if: steps.plan.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ThemeSwitcher-Setup
@@ -74,16 +153,21 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.plan.outputs.skip != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = "v$env:VERSION"
+          git tag -a $tag -m "Theme Switcher $env:VERSION" 2>$null
+          if ($LASTEXITCODE -ne 0) { Write-Host "Tag $tag already exists; reusing it." }
+          git push origin "refs/tags/$tag" 2>$null
+          if ($LASTEXITCODE -ne 0) { Write-Host "Tag $tag already on origin." }
           $files = Get-ChildItem target\dist -File | ForEach-Object { $_.FullName }
           gh release view $tag --json assets *> $null
           if ($LASTEXITCODE -eq 0) {
               foreach ($file in $files) { gh release upload $tag $file --clobber }
           } else {
-              gh release create $tag @files --title "Theme Switcher $($tag.TrimStart('v'))" --generate-notes
+              gh release create $tag @files --title "Theme Switcher $env:VERSION" --generate-notes
           }

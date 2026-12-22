@@ -14,6 +14,7 @@ start-with-Windows. Distributed as a per-user Inno Setup installer with an unins
 | Run tray-only (no window) | `cargo run --features dev -- --hidden` |
 | Headless snapshot / tree | `cargo run --features dev -- --snap target\x.png --scene dark --settle` / `--tree target\t.json --scene warning` |
 | Package release + installer (only when asked) | `pwsh -NoProfile -File scripts\package.ps1` → `target\dist\ThemeSwitcher-Setup-<version>.exe` + `SHA256SUMS.txt` |
+| Bump version | `pwsh -NoProfile -File scripts\bump-version.ps1 -Bump patch\|minor\|major\|none` (updates `Cargo.toml` + `Cargo.lock`, prints the new version) |
 | Rebuild icon assets | `python scripts/make_icon.py` |
 
 `-Live` / `#[ignore]`d tests briefly change the signed-in user's theme and the app's `HKCU` Run
@@ -37,14 +38,17 @@ gated round-trips.
 | `src/icons.rs`, `src/diag.rs` | Sun/moon tray icons; append-only log |
 | `installer/ThemeSwitcher.iss` | Inno Setup 6 script: per-user install, shortcuts, pre-checked autostart task, uninstaller |
 | `scripts/package.ps1` | `check.ps1` → lean x64 release build → Inno Setup → optional signing → `SHA256SUMS.txt` |
-| `.github/workflows/release.yml` | `v*` tag or manual run: package and publish a GitHub Release |
+| `scripts/bump-version.ps1` | `-Bump patch\|minor\|major\|none`: edits the version in `Cargo.toml` + `Cargo.lock`, prints it |
+| `.github/workflows/release.yml` | On `main` push / manual: bump version, commit (`[skip ci]`), package, tag `v<version>`, publish GitHub Release |
 | `LICENSE` | MITNC-1.0 license text (also installed as `LICENSE.txt`) |
 
 ## Rules
 
 - **No unrequested release rebuilds.** Do not run `cargo build --release`, `scripts\package.ps1`
   (or replace, rename or stop a running `target\release\win-theme-switcher.exe`) unless the user
-  explicitly asks for it. Debug builds, headless snapshots and tests are fine.
+  explicitly asks for it. Debug builds, headless snapshots and tests are fine. Pushing to `main`
+  triggers the GitHub release workflow (auto version bump, tag, GitHub Release); put
+  `[skip release]` in the commit message for a push that should not release.
 - **Windows 10/11 x64 only.** Crate denies `unsafe_code`; `src/theme.rs` is the single
   `#[allow(unsafe_code)]` module. Keep Win32 calls there. There is no x86 build: the pinned Rune
   revision does not compile for `i686-pc-windows-msvc` (32-bit mismatches around
