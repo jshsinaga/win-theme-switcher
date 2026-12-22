@@ -1,0 +1,10 @@
+# Theme Switcher
+
+> Theme Switcher by Joshua Sianga is a free system tray app for Windows 10 and 11 (x64). It changes the Windows theme on a daily schedule or with one click. It can start at sign-in and requires no administrator privileges.
+
+## Sources
+
+- [Setup and FAQs](https://jshsinaga.github.io/win-theme-switcher/)
+- [Documentation](https://github.com/jshsinaga/win-theme-switcher#readme)
+- [Latest installer](https://github.com/jshsinaga/win-theme-switcher/releases/latest)
+- [MITNC-1.0 license](https://github.com/jshsinaga/win-theme-switcher/blob/main/LICENSE)

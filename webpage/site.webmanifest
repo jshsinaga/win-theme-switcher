@@ -1,0 +1,9 @@
+{
+  "name": "Theme Switcher",
+  "short_name": "Theme Switcher",
+  "start_url": "./",
+  "display": "browser",
+  "icons": [
+    { "src": "assets/logo.png", "sizes": "256x256", "type": "image/png" }
+  ]
+}
